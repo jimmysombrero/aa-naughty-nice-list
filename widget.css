@@ -1,0 +1,56 @@
+* {
+    font-family: 'Montserrat', sans-serif;
+    color: {{fontColor}};
+    font-size: 14px;
+    overflow: hidden;
+}
+
+label {
+    color: #000;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+#naughty-div,#nice-div {
+    position: fixed;
+    width: 260px;
+}
+
+#naughty-list, #nice-list {
+    max-height: 260px;
+}
+
+ul {
+    margin-top: 2px;
+    list-style: none;
+    margin-left: 0px;
+    padding-left: 0px;
+}
+
+li.red {
+    font-weight: bold;
+    border: 1px solid #000;
+    border-radius: 14px;
+    background-color: red;
+    opacity: 75%;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    padding-left: 14px;
+    margin-top: 2px;
+    margin-bottom: 2px;
+    overflow: hidden;
+}
+
+li.green {
+    font-weight: bold;
+    border: 1px solid #000;
+    border-radius: 14px;
+    background-color: green;
+    opacity: 75%;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    padding-left: 14px;
+    margin-top: 2px;
+    margin-bottom: 2px;
+    overflow: hidden;
+}
