@@ -34,7 +34,7 @@ let persistTimer;
 
 const SCROLL_PAUSE_MS = 10000;
 const SCROLL_PX_PER_SEC = 30;
-const SCROLL_MIN_ITEMS = 10;
+const SCROLL_MIN_ITEMS = 5;
 
 const MODERATOR = 'moderator';
 const LEAD_MODERATOR = 'lead_moderator';
@@ -43,7 +43,7 @@ const BOT = 'bot-badge';
 
 const listScrollState = new WeakMap();
 
-const commands = ["!resetSantaList"];
+const commands = ["!resetSantaLists"];
 
 const RELAY_SUPER_CHAT =
     /^\[\s*youtube\s*:\s*@?([^\]]+?)\s*\]\s*super\s*(chat|sticker)\s*[-–—]\s*([\d][\d.,]*)\s*([a-z]{3})\s*(?::\s*([\s\S]*))?$/i;
@@ -53,7 +53,7 @@ function log(...args) {
 }
 
 function isPrivileged(data) {
-    const badges = data.badges;
+    const badges = data?.badges;
 
     //log("badges", data.badges)
 
@@ -380,13 +380,38 @@ window.addEventListener('onEventReceived', function (obj) {
     const event = obj.detail.event;
     const selection = randomBetween(1, 4);
     const name = event.name;
-    const amount = Number(event.amount);
-    const hasAmount = Number.isFinite(amount);
+    let amount = Number(event.amount);
     let userName;
 
+    // Normalize the sub amount:
+    // - a bulkGifted event without a valid amount is malformed; skip it
+    // - a gifted event without an amount is assumed to be a single sub
+    if (!Number.isFinite(amount)) {
+        if (event.bulkGifted) {
+            log('Ignoring bulkGifted event with no valid amount:', event);
+            return;
+        }
+        amount = 1;
+    }
+
     if (listener === 'subscriber') {
-        if (event.gifted && hasAmount) {
-            //gifted subs
+        if (event.gifted && event.sender) {
+            userName = event.sender;
+        } else {
+            userName = name;
+        }
+
+        if (event.tier && event.tier === "prime") {
+            //prime subs automatically get added to the nice list
+            nice = true;
+        } else if (event.bulkGifted || event.gifted) {
+            //don't count community gifts because we should have already counted the original gift event
+            if (event.isCommunityGift === true || event.playedAsCommunityGift === true) {
+                return;
+            }
+
+            //user who gifted subs
+            //skip the individual gifts
             if (selection === 1) {
                 nice = (amount % 2 !== 0);
             } else if (selection === 2) {
@@ -396,7 +421,7 @@ window.addEventListener('onEventReceived', function (obj) {
             } else {
                 nice = !hasRepeatingDigits(amount);
             }
-        } else {
+        } else if (event.gifted !== true) {
             //self sub
             if (selection === 1) {
                 nice = lengthIsEven(name);
@@ -408,8 +433,6 @@ window.addEventListener('onEventReceived', function (obj) {
                 nice = nameContainsNumber(name);
             }
         }
-
-        userName = name;
     } else if (listener === 'cheer') {
         //bits
         nice = areBitsNice(selection, amount);
@@ -421,12 +444,14 @@ window.addEventListener('onEventReceived', function (obj) {
     } else if (listener === 'message') {
         const data = event.data;
 
+        if (!data) return;
+
         if (data.displayName && data.displayName.toLowerCase() === 'restreambot') {
             const superChat = parseSuperChat(data.text);
 
             if (!superChat) return;
 
-            const scAmount = superChat.amount;
+            const scAmount = stripSeparators(superChat.amount);
             const type = superChat.kind;
             userName = superChat.user;
 
@@ -440,12 +465,12 @@ window.addEventListener('onEventReceived', function (obj) {
             const msgText = String(data.text);
             const msgPieces = msgText.split(' ');
 
-            //theorhetically the command should be the first entry
+            //theoretically the command should be the first entry
             //in the msgPieces array
             //log('split array', msgPieces);
             //log('command array', commands);
             const msgCommand = msgPieces.length > 0 ? msgPieces[0] : '';
-            const confirmedCommand = commands.find(command => command.toLocaleLowerCase() === msgCommand.toLocaleLowerCase());
+            const confirmedCommand = commands.find(command => command.toLowerCase() === msgCommand.toLowerCase());
 
             if (confirmedCommand) {
                 log(`Lists reset by ${data.displayName}.`);
@@ -468,7 +493,9 @@ window.addEventListener('onEventReceived', function (obj) {
 
 window.addEventListener('onWidgetLoad', function (obj) {
     const fieldData = obj.detail.fieldData;
-    naughtyListStorageKey = fieldData.naughtyListStorageKey;
+    naughtyListStorageKey = fieldData.naughtyListStorageKey || '';
+
+    if (typeof SE_API === 'undefined' || !SE_API.store) return;
 
     SE_API.store.get(naughtyListStorageKey).then(stored => {
         if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
